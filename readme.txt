@@ -15,13 +15,7 @@ Check the accessibility of WordPress post content while editing.
 
 jwp-a11y checks the accessibility of WordPress post content while you edit and save posts.
 
-It helps editors notice accessibility issues earlier in the writing workflow and keeps legacy public result pages available through the existing `[jwp_a11y_results]` shortcode.
-
-This version focuses on three practical tasks:
-
-* checking post content with `jidaikobo/a11yc` while editing,
-* showing previously saved public result pages through `[jwp_a11y_results]`,
-* providing reading material for understanding accessibility criteria through the admin tools page and `[jwp_a11y_doc]`.
+The check uses `jidaikobo/a11yc` to help editors catch accessibility issues early.
 
 [translate by using GlotPress](https://translate.wordpress.org/projects/wp-plugins/jwp-a11y)
 
