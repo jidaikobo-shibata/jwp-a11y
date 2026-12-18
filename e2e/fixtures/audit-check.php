@@ -14,6 +14,26 @@ $assert = static function ( $condition, $message ) {
 	}
 };
 
+// The aggregate row must have the same meaning in both page orders.
+$aggregate = new ReflectionMethod( JwpA11y\ResultsPage::class, 'evaluateLegacyTotal' );
+$render_row = new ReflectionMethod( JwpA11y\ResultsPage::class, 'renderLegacyStyleResultRow' );
+foreach ( array( array( 0, -1, 0, true ), array( 2, 1, 2, false ), array( 1, 1, 1, false ) ) as $case ) {
+	list( $left, $right, $expected, $untested ) = $case;
+	$pages = array(
+		array( '1-4-3' => array( 'result' => $left, 'memo' => 'First page memo' ) ),
+		array( '1.4.3' => array( 'result' => $right, 'memo' => 'Second page memo' ) ),
+	);
+	$forward = $aggregate->invoke( null, $pages )['1-4-3'];
+	$reverse = $aggregate->invoke( null, array_reverse( $pages ) )['1-4-3'];
+	$assert( $forward === $reverse, 'Aggregate result depends on page order.' );
+	$assert( $forward === array( 'result' => $expected, 'untested' => $untested ), 'Unexpected aggregate state or memo.' );
+	$html = $render_row->invoke( null, '1-4-3', array(), $forward, true );
+	$text = $untested ? 'Fail (some pages not tested)' : 'Pass';
+	$assert( strpos( $html, esc_html__( $text, 'jwp-a11y' ) ) !== false, 'Unexpected aggregate label.' );
+	$applicability = $expected === 1 ? 'Not applicable' : 'Applicable';
+	$assert( strpos( $html, '>' . esc_html__( $applicability, 'jwp-a11y' ) . '</td>' ) !== false, 'Unexpected aggregate applicability.' );
+}
+
 // Verify completeness independently of the frontend rendering.
 $label = new ReflectionMethod( JwpA11y\ResultsPage::class, 'legacyConformanceLabel' );
 $assert( $label->invoke( null, array( '1-1-1' => array( 'result' => 2 ) ), 2 ) === __( 'Test results incomplete', 'jwp-a11y' ), 'A single pass cannot establish AA conformance.' );

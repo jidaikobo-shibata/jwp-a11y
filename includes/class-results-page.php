@@ -195,28 +195,22 @@ final class ResultsPage {
 		}
 
 		$yml             = \Jidaikobo\A11yc\Yaml::fetch();
-		$results         = self::evaluateLegacyTotal( $pages, $version );
-		$evaluated_pages = array_values(
-			array_filter(
-				$pages,
-				function ( $page ) use ( $version ) {
-					if ( ! empty( $page['trash'] ) ) {
-						return false;
-					}
-
-					$data = static::loadLegacyPageResult( $page, $version );
-					return self::hasLegacyEvaluatedResults( $data['result'] ?? array() );
-				}
-			)
-		);
 		$target_level    = intval( $settings['target_level'] ?? 0 );
-		$current_level   = self::legacyConformanceLabel( $results, $target_level );
+		$evaluated_pages = array();
 		foreach ( $pages as $page ) {
 			if ( ! empty( $page['trash'] ) ) {
 				continue;
 			}
 			$data = self::loadLegacyPageResult( $page, $version );
-			if ( ! self::legacyResultsComplete( $data['result'] ?? array(), $target_level ) ) {
+			if ( self::hasLegacyEvaluatedResults( $data['result'] ?? array() ) ) {
+				$evaluated_pages[] = $data['result'];
+			}
+		}
+
+		$results       = self::evaluateLegacyTotal( $evaluated_pages );
+		$current_level = self::legacyConformanceLabel( $results, $target_level );
+		foreach ( $evaluated_pages as $page_results ) {
+			if ( ! self::legacyResultsComplete( $page_results, $target_level ) ) {
 				$current_level = __( 'Test results incomplete', 'jwp-a11y' );
 				break;
 			}
@@ -267,12 +261,12 @@ final class ResultsPage {
 			if ( ! self::shouldDisplayCriterion( $criterion_data, $target_level ) ) {
 				continue;
 			}
-			$rows .= self::renderLegacyStyleResultRow( $criterion, $criterion_data, $result );
+			$rows .= self::renderLegacyStyleResultRow( $criterion, $criterion_data, $result, true );
 		}
 		if ( $rows === '' ) {
 			foreach ( $results as $criterion => $result ) {
 				$criterion_data = $yml['criterions'][ $criterion ] ?? array();
-				$rows          .= self::renderLegacyStyleResultRow( $criterion, $criterion_data, $result );
+				$rows          .= self::renderLegacyStyleResultRow( $criterion, $criterion_data, $result, true );
 			}
 		}
 
@@ -733,39 +727,35 @@ final class ResultsPage {
 	/**
 	 * Aggregates the overall conformance result for all saved pages.
 	 *
-	 * @param array<int, array<string, mixed>> $pages   Legacy page rows.
-	 * @param int|null                         $version Optional result version.
+	 * @param array<int, array<string, mixed>> $page_results Evaluated results by page.
 	 * @return array<string, mixed>
 	 */
-	private static function evaluateLegacyTotal( $pages, $version ) {
-		$yml     = \Jidaikobo\A11yc\Yaml::fetch();
+	private static function evaluateLegacyTotal( $page_results ) {
 		$results = array();
+		// Failures take precedence, followed by untested, pass and not applicable.
+		$priority = array(
+			1  => 0,
+			2  => 1,
+			-1 => 2,
+			0  => 3,
+		);
 
-		foreach ( $pages as $page ) {
-			if ( ! empty( $page['trash'] ) ) {
-				continue;
-			}
-
-			$data = self::loadLegacyPageResult( $page, $version );
-			if ( ! self::hasLegacyEvaluatedResults( $data['result'] ?? array() ) ) {
-				continue;
-			}
-
-			foreach ( $data['result'] as $criterion => $result ) {
-				$key = isset( $yml['criterions'][ $criterion ] ) ? $criterion : str_replace( '.', '-', (string) $criterion );
+		foreach ( $page_results as $page ) {
+			foreach ( $page as $criterion => $result ) {
+				$key   = str_replace( '.', '-', (string) $criterion );
+				$state = $result['result'] ?? null;
+				$state = in_array( $state, array( 0, 1, 2, '0', '1', '2' ), true ) ? intval( $state ) : -1;
 				if ( ! isset( $results[ $key ] ) ) {
 					$results[ $key ] = array(
-						'result' => intval( $result['result'] ?? 0 ),
-						'memo'   => isset( $result['memo'] ) ? (string) $result['memo'] : '',
+						'result'   => $state,
+						'untested' => false,
 					);
-					continue;
 				}
-
-				$current = intval( $results[ $key ]['result'] ?? 0 );
-				$next    = intval( $result['result'] ?? 0 );
-				if ( $next < $current ) {
-					$results[ $key ]['result'] = $next;
+				$current = $results[ $key ]['result'];
+				if ( $priority[ $state ] > $priority[ $current ] ) {
+					$results[ $key ]['result'] = $state;
 				}
+				$results[ $key ]['untested'] = $results[ $key ]['untested'] || $state === -1;
 			}
 		}
 
@@ -816,14 +806,17 @@ final class ResultsPage {
 		return $html;
 	}
 
-	private static function renderLegacyStyleResultRow( $criterion, $criterion_data, $result ) {
+	private static function renderLegacyStyleResultRow( $criterion, $criterion_data, $result, $is_total = false ) {
 		$state  = intval( $result['result'] ?? 0 );
 		$exists = $state === 1 ? __( 'Not applicable', 'jwp-a11y' ) : __( 'Applicable', 'jwp-a11y' );
 		$pass   = $state > 0 ? __( 'Pass', 'jwp-a11y' ) : ( $state < 0 ? '-' : __( 'Fail', 'jwp-a11y' ) );
-		$memo   = isset( $result['memo'] ) ? (string) $result['memo'] : '';
-		$level  = self::criterionLevelLabel( $criterion_data );
-		$label  = $criterion . ' ' . ( $criterion_data['name'] ?? $criterion );
-		$class  = $state === 0 ? ' class="a11yc_not_passed"' : '';
+		if ( $is_total && $state === 0 && ! empty( $result['untested'] ) ) {
+			$pass = __( 'Fail (some pages not tested)', 'jwp-a11y' );
+		}
+		$memo  = isset( $result['memo'] ) ? (string) $result['memo'] : '';
+		$level = self::criterionLevelLabel( $criterion_data );
+		$label = $criterion . ' ' . ( $criterion_data['name'] ?? $criterion );
+		$class = $state === 0 ? ' class="a11yc_not_passed"' : '';
 
 		$html  = '';
 		$html .= '<tr' . $class . '>';

@@ -17,7 +17,7 @@ test('legacy result shortcode renders policy and report navigation', async ({ pa
   await page.goto(withQuery(fixture.resultsPageUrl, 'a11yc_report', '1'));
   await expect(page.locator('.jwp-a11y-results')).toContainText('E2E Accessibility Report');
   await expect(page.locator('.a11yc_table_report')).toBeVisible();
-  await expect(page.locator('.jwp-a11y-results')).toContainText('E2E failure memo.');
+  await expect(page.locator('.jwp-a11y-results')).not.toContainText('E2E failure memo.');
 });
 
 test('legacy result shortcode renders URL list and individual result', async ({ page }) => {

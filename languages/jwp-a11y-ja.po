@@ -172,3 +172,6 @@ msgstr "A 準拠"
 
 msgid "Some notices are hidden."
 msgstr "非表示に設定された注意事項があります。"
+
+msgid "Fail (some pages not tested)"
+msgstr "不適合（一部のページは未試験）"

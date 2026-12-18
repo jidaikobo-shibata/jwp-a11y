@@ -4,8 +4,8 @@ Donate link: https://www.jidaikobo.com/donate.html
 Tags: accessibility, checker, WCAG, JIS X 8341-3
 Requires PHP: 8.3
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 5.3.5
+Tested up to: 7.2
+Stable tag: 5.3.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ This version focuses on three practical tasks:
 4. Edit a post and save it to run the accessibility check.
 
 == Changelog ==
+
+= 5.3.6 =
+* Update bundled a11yc to 7.2.8, Guzzle to 7.19.1 and PSR-7 to 2.13.8.
+* Keep recorded failures visible when some pages are untested, and align report completeness with the published URL list.
+* Keep per-page notes on individual results.
 
 = 5.3.5 =
 update bundled jidaikobo/a11yc to 7.2.6 with accessibility analysis and relative URL fixes
